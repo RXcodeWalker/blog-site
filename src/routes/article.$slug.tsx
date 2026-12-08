@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site/SiteShell";
 import { getArticleStructuredData } from "@/lib/structured-data";
 import { buildHead, jsonLd } from "@/lib/seo";
-import { getPostBySlug, getRelatedPosts, getAdjacentPosts, getSeriesPosts } from "@/content/api.ts";
+import { getPostBySlug, getRelatedPosts, getSeriesPosts } from "@/content/api.ts";
 import { getInteractions } from "@/lib/interactions";
 import { mdxComponents } from "@/content/render/mdx-components";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,7 +20,6 @@ import { MobileActionBar } from "@/components/article/MobileActionBar";
 import { TableOfContents } from "@/components/article/TableOfContents";
 import { QuoteShare } from "@/components/article/QuoteShare";
 import { SubscribeCTA } from "@/components/article/SubscribeCTA";
-import { PrevNextNav } from "@/components/article/PrevNextNav";
 import { SeriesNav } from "@/components/article/SeriesNav";
 import { ShortcutsHelp } from "@/components/article/ShortcutsHelp";
 import { Interactions } from "@/components/article/Interactions";
@@ -96,7 +95,6 @@ function Article() {
   const post = getPostBySlug(loaderPost.slug)!;
   const { Content } = post;
   const related = getRelatedPosts(post, 3);
-  const { prev, next } = getAdjacentPosts(post);
   const seriesPosts = getSeriesPosts(post);
 
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -284,31 +282,6 @@ function Article() {
         <SubscribeCTA />
 
         <Interactions slug={post.slug} initialInteractions={interactions} />
-
-        {/* Author + CTA */}
-        <div className="mx-auto mt-10 max-w-2xl px-6">
-          <div className="flex items-start gap-5 border-y border-border py-6">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border font-serif italic text-gold">
-              O
-            </div>
-            <div className="flex-1">
-              <Link to="/about" className="font-serif text-lg hover:text-gold">
-                {post.author}
-              </Link>
-              <div className="text-sm text-muted-foreground">
-                Student from India writing about Arsenal, code, and growth in public.
-              </div>
-            </div>
-            <Link
-              to="/newsletter"
-              className="font-mono text-[11px] uppercase tracking-[0.22em] text-muted-foreground hover:text-foreground underline-grow"
-            >
-              Follow →
-            </Link>
-          </div>
-        </div>
-
-        <PrevNextNav prev={prev} next={next} />
       </article>
 
       {/* Related */}
