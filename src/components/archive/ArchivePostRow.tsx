@@ -1,14 +1,17 @@
 import { Link } from "@tanstack/react-router";
+import { Eye } from "lucide-react";
 import type { PostMeta } from "@/content/api.ts";
 import { PostCover } from "@/components/site/PostCover";
 import { categoryCssVars } from "@/lib/categoryStyle";
+import { formatViews, formatViewsLabel } from "@/lib/views";
 
 interface ArchivePostRowProps {
   post: PostMeta;
   showCategory?: boolean;
+  views?: number;
 }
 
-export function ArchivePostRow({ post, showCategory = true }: ArchivePostRowProps) {
+export function ArchivePostRow({ post, showCategory = true, views }: ArchivePostRowProps) {
   const date = new Date(post.publishedAt).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -40,6 +43,15 @@ export function ArchivePostRow({ post, showCategory = true }: ArchivePostRowProp
         <span className="hidden shrink-0 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground sm:inline">
           {post.tags[0]}
         </span>
+        {views !== undefined && (
+          <span
+            title={formatViewsLabel(views)}
+            className="hidden shrink-0 items-center justify-end gap-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground sm:inline-flex md:w-16"
+          >
+            <Eye className="h-3 w-3" aria-hidden />
+            {formatViews(views)}
+          </span>
+        )}
         <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground md:w-14 md:text-right">
           {post.readingTimeMinutes} min
         </span>

@@ -14,6 +14,7 @@ import type { CategorySlug } from "@/content/api.ts";
 import { SlidersHorizontal } from "lucide-react";
 import { ArticleCard } from "@/components/site/ArticleCard";
 import { categoryCssVars, getCategoryStyle } from "@/lib/categoryStyle";
+import { getAllPostViews } from "@/lib/views";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -29,18 +30,27 @@ import {
 const categorySearchSchema = z.object({
   tag: z.string().catch("All"),
   sort: z
-    .enum(["recency-desc", "recency-asc", "title-asc", "title-desc", "length-desc", "length-asc"])
+    .enum([
+      "recency-desc",
+      "recency-asc",
+      "views-desc",
+      "title-asc",
+      "title-desc",
+      "length-desc",
+      "length-asc",
+    ])
     .catch("recency-desc"),
   readTime: z.enum(["any", "short", "medium", "long"]).catch("any"),
 });
 
 export const Route = createFileRoute("/category/$slug")({
   validateSearch: categorySearchSchema,
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
     const category = getCategoryWithCount(params.slug);
     if (!category) throw notFound();
     const posts = getPostsByCategory(category.slug as CategorySlug).map(toPostMeta);
-    return { category, posts };
+    const viewsBySlug = await getAllPostViews();
+    return { category, posts, viewsBySlug };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
@@ -85,7 +95,7 @@ type SortOption = z.infer<typeof categorySearchSchema>["sort"];
 type ReadTimeOption = z.infer<typeof categorySearchSchema>["readTime"];
 
 function Category() {
-  const { category: c, posts: allPosts } = Route.useLoaderData();
+  const { category: c, posts: allPosts, viewsBySlug } = Route.useLoaderData();
   const { tag, sort, readTime } = Route.useSearch();
   const navigate = Route.useNavigate();
   const allCategories = getAllCategoriesWithCounts();
@@ -112,6 +122,7 @@ function Category() {
     }
 
     return [...base].sort((a, b) => {
+      if (sort === "views-desc") return (viewsBySlug[b.slug] ?? 0) - (viewsBySlug[a.slug] ?? 0);
       if (sort === "title-asc") return a.title.localeCompare(b.title);
       if (sort === "title-desc") return b.title.localeCompare(a.title);
       if (sort === "length-desc") return b.readingTimeMinutes - a.readingTimeMinutes;
@@ -120,11 +131,12 @@ function Category() {
         return new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime();
       return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
     });
-  }, [allPosts, sort, tag, readTime]);
+  }, [allPosts, sort, tag, readTime, viewsBySlug]);
 
   const sortLabels: Record<SortOption, string> = {
     "recency-desc": "Most Recent",
     "recency-asc": "Oldest First",
+    "views-desc": "Most Viewed",
     "title-asc": "Title (A-Z)",
     "title-desc": "Title (Z-A)",
     "length-desc": "Longest Read",
@@ -328,7 +340,7 @@ function Category() {
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {filteredItems.map((post) => (
-              <ArticleCard key={post.slug} post={post} />
+              <ArticleCard key={post.slug} post={post} views={viewsBySlug[post.slug] ?? 0} />
             ))}
           </div>
         )}

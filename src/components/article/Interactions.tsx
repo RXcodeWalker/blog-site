@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Heart, MessageSquare, Send, User } from "lucide-react";
+import { Eye, Heart, MessageSquare, Send, User } from "lucide-react";
 import { toast } from "sonner";
 import {
   getInteractions,
@@ -8,14 +8,16 @@ import {
   type Comment,
   type Interactions as InteractionsData,
 } from "@/lib/interactions";
+import { formatViewsLabel } from "@/lib/views";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 
 interface Props {
   slug: string;
   initialInteractions?: InteractionsData;
+  views?: number;
 }
 
-export function Interactions({ slug, initialInteractions }: Props) {
+export function Interactions({ slug, initialInteractions, views }: Props) {
   const [likes, setLikes] = useState(initialInteractions?.likes ?? 0);
   const [comments, setComments] = useState<Comment[]>(initialInteractions?.comments ?? []);
   const [isLoading, setIsLoading] = useState(!initialInteractions);
@@ -99,8 +101,15 @@ export function Interactions({ slug, initialInteractions }: Props) {
 
   return (
     <section className="mx-auto mt-24 max-w-2xl px-6 pb-20">
-      <div className="flex items-center justify-between border-y border-border py-8">
-        <div className="flex items-center gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-8">
+        <div className="flex flex-wrap items-center gap-6">
+          {views !== undefined && (
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+              <Eye className="h-5 w-5" aria-hidden />
+              <span>{formatViewsLabel(views)}</span>
+            </div>
+          )}
+
           <button
             onClick={handleLike}
             disabled={hasLiked || isLiking}

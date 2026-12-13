@@ -4,14 +4,16 @@ import { getArticleStructuredData } from "@/lib/structured-data";
 import { buildHead, jsonLd } from "@/lib/seo";
 import { getPostBySlug, getRelatedPosts, getSeriesPosts } from "@/content/api.ts";
 import { getInteractions } from "@/lib/interactions";
+import { formatViewsLabel, getPostViews } from "@/lib/views";
 import { mdxComponents } from "@/content/render/mdx-components";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ArrowLeft, RotateCcw, X } from "lucide-react";
+import { ArrowUpRight, ArrowLeft, Eye, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { shareOrCopy } from "@/lib/share";
 import { useReadingProgress } from "@/hooks/useReadingProgress";
 import { useReadingPosition } from "@/hooks/useReadingPosition";
 import { useBookmarks } from "@/hooks/useBookmarks";
+import { usePostViews } from "@/hooks/usePostViews";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import { useArticleShortcuts } from "@/hooks/useArticleShortcuts";
@@ -29,12 +31,15 @@ export const Route = createFileRoute("/article/$slug")({
   loader: async ({ params }) => {
     const post = getPostBySlug(params.slug);
     if (!post) throw notFound();
-    const interactions = await getInteractions({ data: params.slug });
+    const [interactions, initialViews] = await Promise.all([
+      getInteractions({ data: params.slug }),
+      getPostViews({ data: params.slug }),
+    ]);
     // Strip the Content component (a non-serializable function) so TanStack Router
     // can inject the dehydrated router state needed for client-side hydration.
     // The component re-fetches it via getPostBySlug, which is a cheap in-memory lookup.
     const { Content: _content, ...serializablePost } = post;
-    return { post: serializablePost, interactions };
+    return { post: serializablePost, interactions, initialViews };
   },
   head: ({ loaderData }) => {
     if (!loaderData?.post) return {};
@@ -89,10 +94,11 @@ export const Route = createFileRoute("/article/$slug")({
 });
 
 function Article() {
-  const { post: loaderPost, interactions } = Route.useLoaderData();
+  const { post: loaderPost, interactions, initialViews } = Route.useLoaderData();
   // Re-resolve the full post (including non-serializable Content component) from the
   // in-memory manifest — same data, available on both server and client.
   const post = getPostBySlug(loaderPost.slug)!;
+  const views = usePostViews(post.slug, initialViews);
   const { Content } = post;
   const related = getRelatedPosts(post, 3);
   const seriesPosts = getSeriesPosts(post);
@@ -210,12 +216,17 @@ function Article() {
           <p className="mt-5 mx-auto max-w-2xl font-serif text-lg leading-relaxed text-muted-foreground italic text-pretty md:text-xl">
             {post.excerpt}
           </p>
-          <div className="mt-6 flex items-center justify-center gap-6 font-mono text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
             <span>{post.author}</span>
             <span className="h-1 w-1 rounded-full bg-border" />
             <span>{displayDate}</span>
             <span className="h-1 w-1 rounded-full bg-border" />
             <span>{post.readingTimeMinutes} min</span>
+            <span className="h-1 w-1 rounded-full bg-border" />
+            <span className="inline-flex items-center gap-1.5">
+              <Eye className="h-3.5 w-3.5" aria-hidden />
+              {formatViewsLabel(views)}
+            </span>
           </div>
         </header>
 
@@ -281,7 +292,7 @@ function Article() {
 
         <SubscribeCTA />
 
-        <Interactions slug={post.slug} initialInteractions={interactions} />
+        <Interactions slug={post.slug} initialInteractions={interactions} views={views} />
       </article>
 
       {/* Related */}

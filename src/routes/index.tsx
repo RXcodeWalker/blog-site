@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Clock } from "lucide-react";
+import { ArrowRight, Clock, Eye } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ArticleCard } from "@/components/site/ArticleCard";
 import { CategoryBadge } from "@/components/site/CategoryBadge";
@@ -12,13 +12,18 @@ import {
 } from "@/content/api.ts";
 import type { PostRecord } from "@/content/api.ts";
 import { categoryCssVars, getCategoryStyle } from "@/lib/categoryStyle";
+import { formatViews, formatViewsLabel, getAllPostViews } from "@/lib/views";
 
 const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
 
 const homeDescription =
-  "Om Jhamvar, an 11th grader in India, writing Arsenal match reviews, notes on software he is building, and what school is actually teaching him.";
+  "Om Jhamvar writes about software and AI he is shipping, then football when a match is worth the page. IBDP in Mumbai."
 
 export const Route = createFileRoute("/")({
+  loader: async () => {
+    const viewsBySlug = await getAllPostViews();
+    return { viewsBySlug };
+  },
   head: () => ({
     meta: [
       { title: "Beyond the Basics" },
@@ -31,8 +36,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const feature = getLatestPost();
-  const latestSix = getLatestPosts(6, 1);
+  const { viewsBySlug } = Route.useLoaderData();
+  const buildingLead = getPostsByCategory("building")[0];
+  const feature = buildingLead ?? getLatestPost();
+  const latestSix = getLatestPosts(6).filter((post) => post.slug !== feature?.slug).slice(0, 6);
   const categories = getAllCategoriesWithCounts().filter(
     (c) => c.count > 0 || c.slug === "journal",
   );
@@ -50,7 +57,7 @@ function Index() {
               Beyond the <em className="italic text-gold">Basics</em>
             </h1>
             <p className="mt-3 max-w-md font-serif text-lg leading-snug text-foreground/85 md:text-xl">
-              Arsenal from the stands, software from the desk, and school in between.
+              Software and AI from the desk. Arsenal when the match is worth writing down.
             </p>
 
             <div className="mt-8 border-t border-border pt-6">
@@ -63,14 +70,13 @@ function Index() {
               </p>
               <div className="mt-4 space-y-3 text-[15px] leading-relaxed text-muted-foreground text-pretty">
                 <p>
-                  I'm Om Jhamvar. I watch Arsenal closely enough to write the match down
-                  afterward: the shape of the team, the chance that should have been
-                  finished, and whether a signing actually changes anything.
+                  I write about systems that have to be right: French Coach, EconOS, and
+                  the product decisions that survived contact with a real user or a real
+                  dataset.
                 </p>
                 <p>
-                  The other writing is about software I am building, and about school when
-                  a class or a project is worth more than the grade. The newest piece is
-                  just below. Everything else is filed by what it is about.
+                  Football writing stays in its own category. Building is the front door.
+                  The newest engineering piece is just below.
                 </p>
               </div>
             </div>
@@ -88,8 +94,8 @@ function Index() {
       </section>
 
       <section className="mx-auto max-w-[1440px] px-6 pt-8 lg:px-12">
-        <SectionLabel num="01" title="Featured" kicker="The newest post" />
-        <FeaturedCard post={feature} />
+        <SectionLabel num="01" title="Featured" kicker="From Building" />
+        <FeaturedCard post={feature} views={viewsBySlug[feature.slug] ?? 0} />
       </section>
 
       <section className="mx-auto max-w-[1440px] px-6 pt-20 lg:px-12">
@@ -151,6 +157,7 @@ function Index() {
               key={post.slug}
               post={post}
               variant={i === 0 ? "wide" : "default"}
+              views={viewsBySlug[post.slug] ?? 0}
             />
           ))}
         </div>
@@ -185,7 +192,7 @@ function SectionLabel({ num, title, kicker }: { num: string; title: string; kick
   );
 }
 
-function FeaturedCard({ post }: { post: PostRecord }) {
+function FeaturedCard({ post, views }: { post: PostRecord; views: number }) {
   const displayDate = new Date(post.publishedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -225,8 +232,15 @@ function FeaturedCard({ post }: { post: PostRecord }) {
             {post.author} · {displayDate}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-            <Clock className="h-2.5 w-2.5" />
+            <Clock className="h-2.5 w-2.5" aria-hidden />
             {post.readingTimeMinutes} min
+          </span>
+          <span
+            title={formatViewsLabel(views)}
+            className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"
+          >
+            <Eye className="h-2.5 w-2.5" aria-hidden />
+            {formatViews(views)}
           </span>
         </div>
         <span className="mt-6 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--cat)]">

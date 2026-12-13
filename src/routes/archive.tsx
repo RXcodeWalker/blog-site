@@ -7,7 +7,9 @@ import { getAllPosts, getAllCategoriesWithCounts, getPostYears, toPostMeta } fro
 import type { CategoryWithCount, PostMeta } from "@/content/api.ts";
 import { ArchivePostRow } from "@/components/archive/ArchivePostRow";
 import { categoryCssVars } from "@/lib/categoryStyle";
+import { getAllPostViews } from "@/lib/views";
 import { buildHead } from "@/lib/seo";
+import { SITE_URL } from "@/content/feeds/constants";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -44,7 +46,15 @@ const archiveSearchSchema = z.object({
   readTime: z.enum(["any", "short", "medium", "long"]).catch("any"),
   year: z.string().catch("all"),
   sort: z
-    .enum(["recency-desc", "recency-asc", "title-asc", "title-desc", "length-desc", "length-asc"])
+    .enum([
+      "recency-desc",
+      "recency-asc",
+      "views-desc",
+      "title-asc",
+      "title-desc",
+      "length-desc",
+      "length-asc",
+    ])
     .catch("recency-desc"),
   page: z.coerce.number().int().min(1).catch(1),
 });
@@ -55,11 +65,15 @@ type ReadTimeOption = ArchiveSearch["readTime"];
 
 export const Route = createFileRoute("/archive")({
   validateSearch: archiveSearchSchema,
-  loader: () => ({
-    posts: getAllPosts().map(toPostMeta),
-    categories: getAllCategoriesWithCounts(),
-    years: getPostYears(),
-  }),
+  loader: async () => {
+    const viewsBySlug = await getAllPostViews();
+    return {
+      posts: getAllPosts().map(toPostMeta),
+      categories: getAllCategoriesWithCounts(),
+      years: getPostYears(),
+      viewsBySlug,
+    };
+  },
   head: ({ loaderData }) => {
     const posts = loaderData?.posts;
     if (!posts) return {};
@@ -73,7 +87,7 @@ export const Route = createFileRoute("/archive")({
     });
     const links = [...head.links];
     if (totalPages > 1) {
-      links.push({ rel: "next", href: "https://beyondthebasics.me/archive?page=2" });
+      links.push({ rel: "next", href: `${SITE_URL}/archive?page=2` });
     }
     return { ...head, links };
   },
@@ -83,6 +97,7 @@ export const Route = createFileRoute("/archive")({
 function applyFilters(
   posts: readonly PostMeta[],
   { q, category, tag, readTime, year, sort }: Omit<ArchiveSearch, "view" | "page">,
+  viewsBySlug: Record<string, number>,
 ): PostMeta[] {
   let base = [...posts];
 
@@ -120,6 +135,7 @@ function applyFilters(
   }
 
   return base.sort((a, b) => {
+    if (sort === "views-desc") return (viewsBySlug[b.slug] ?? 0) - (viewsBySlug[a.slug] ?? 0);
     if (sort === "title-asc") return a.title.localeCompare(b.title);
     if (sort === "title-desc") return b.title.localeCompare(a.title);
     if (sort === "length-desc") return b.readingTimeMinutes - a.readingTimeMinutes;
@@ -131,7 +147,7 @@ function applyFilters(
 }
 
 function Archive() {
-  const { posts: allPosts, categories, years } = Route.useLoaderData();
+  const { posts: allPosts, categories, years, viewsBySlug } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
@@ -173,8 +189,8 @@ function Archive() {
   };
 
   const filteredPosts = useMemo(
-    () => applyFilters(allPosts, { q: urlQ, category, tag, readTime, year, sort }),
-    [allPosts, urlQ, category, tag, readTime, year, sort],
+    () => applyFilters(allPosts, { q: urlQ, category, tag, readTime, year, sort }, viewsBySlug),
+    [allPosts, urlQ, category, tag, readTime, year, sort, viewsBySlug],
   );
 
   const totalPages = Math.ceil(filteredPosts.length / PAGE_SIZE);
@@ -205,6 +221,7 @@ function Archive() {
   const sortLabels: Record<SortOption, string> = {
     "recency-desc": "Most Recent",
     "recency-asc": "Oldest First",
+    "views-desc": "Most Viewed",
     "title-asc": "Title (A–Z)",
     "title-desc": "Title (Z–A)",
     "length-desc": "Longest Read",
@@ -229,13 +246,13 @@ function Archive() {
               "@context": "https://schema.org",
               "@type": "CollectionPage",
               name: "Archive — Beyond the Basics",
-              url: "https://beyondthebasics.me/archive",
+              url: `${SITE_URL}/archive`,
               numberOfItems: allPosts.length,
               author: { "@type": "Person", name: "Om Jhamvar" },
               hasPart: pagedPosts.map((p) => ({
                 "@type": "Article",
                 name: p.title,
-                url: `https://beyondthebasics.me/article/${p.slug}`,
+                url: `${SITE_URL}/article/${p.slug}`,
                 datePublished: p.publishedAt,
               })),
             }),
@@ -482,9 +499,13 @@ function Archive() {
             No posts match these filters.
           </p>
         ) : view === "timeline" ? (
-          <TimelineView posts={pagedPosts} allFilteredPosts={filteredPosts} />
+          <TimelineView
+            posts={pagedPosts}
+            allFilteredPosts={filteredPosts}
+            viewsBySlug={viewsBySlug}
+          />
         ) : (
-          <CategoryView posts={pagedPosts} categories={categories} />
+          <CategoryView posts={pagedPosts} categories={categories} viewsBySlug={viewsBySlug} />
         )}
 
         {/* Pagination — only when > PAGE_SIZE results */}
@@ -509,9 +530,11 @@ function Archive() {
 function TimelineView({
   posts,
   allFilteredPosts,
+  viewsBySlug,
 }: {
   posts: PostMeta[];
   allFilteredPosts: PostMeta[];
+  viewsBySlug: Record<string, number>;
 }) {
   const yearGroups = useMemo(() => {
     const map = new Map<number, PostMeta[]>();
@@ -567,7 +590,12 @@ function TimelineView({
           <CollapsibleContent>
             <ul className="divide-y divide-border border-b border-border">
               {groupedPage.get(y)!.map((post) => (
-                <ArchivePostRow key={post.slug} post={post} showCategory />
+                <ArchivePostRow
+                  key={post.slug}
+                  post={post}
+                  showCategory
+                  views={viewsBySlug[post.slug] ?? 0}
+                />
               ))}
             </ul>
           </CollapsibleContent>
@@ -584,9 +612,11 @@ function TimelineView({
 function CategoryView({
   posts,
   categories,
+  viewsBySlug,
 }: {
   posts: PostMeta[];
   categories: readonly CategoryWithCount[];
+  viewsBySlug: Record<string, number>;
 }) {
   const byCategory = useMemo(() => {
     const map = new Map<string, PostMeta[]>();
@@ -614,7 +644,12 @@ function CategoryView({
             </div>
             <ul className="divide-y divide-border">
               {catPosts.map((post) => (
-                <ArchivePostRow key={post.slug} post={post} showCategory={false} />
+                <ArchivePostRow
+                  key={post.slug}
+                  post={post}
+                  showCategory={false}
+                  views={viewsBySlug[post.slug] ?? 0}
+                />
               ))}
             </ul>
           </div>

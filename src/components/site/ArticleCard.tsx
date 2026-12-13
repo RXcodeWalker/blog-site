@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Clock } from "lucide-react";
+import { Clock, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { categoryCssVars } from "@/lib/categoryStyle";
+import { formatViews, formatViewsLabel } from "@/lib/views";
 import { PostCover } from "@/components/site/PostCover";
 import { CategoryBadge } from "@/components/site/CategoryBadge";
 import type { PostMeta } from "@/content/api.ts";
@@ -9,6 +10,7 @@ import type { PostMeta } from "@/content/api.ts";
 interface ArticleCardProps {
   post: PostMeta;
   variant?: "default" | "wide";
+  views?: number;
   className?: string;
 }
 
@@ -20,7 +22,7 @@ function formatDate(iso: string) {
   });
 }
 
-export function ArticleCard({ post, variant = "default", className }: ArticleCardProps) {
+export function ArticleCard({ post, variant = "default", views, className }: ArticleCardProps) {
   const wide = variant === "wide";
 
   return (
@@ -59,10 +61,21 @@ export function ArticleCard({ post, variant = "default", className }: ArticleCar
               {formatDate(post.publishedAt)}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-            <Clock className="h-2.5 w-2.5" />
-            {post.readingTimeMinutes} min
-          </span>
+          <div className="flex items-center gap-1.5">
+            {views !== undefined && (
+              <span
+                title={formatViewsLabel(views)}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-background/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"
+              >
+                <Eye className="h-2.5 w-2.5" aria-hidden />
+                {formatViews(views)}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Clock className="h-2.5 w-2.5" aria-hidden />
+              {post.readingTimeMinutes} min
+            </span>
+          </div>
         </div>
       </div>
     </Link>
