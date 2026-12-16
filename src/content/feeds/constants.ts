@@ -1,4 +1,4 @@
-export const SITE_URL = "https://beyondthebasics.me";
+export const SITE_URL = "https://blog.beyondthebasics.me";
 export const SITE_NAME = "Beyond the Basics";
 export const SITE_TITLE = "Beyond the Basics — Om Jhamvar";
 export const SITE_DESCRIPTION =
